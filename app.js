@@ -1104,22 +1104,44 @@ function handleNextSession() {
     }
 }
 
+const PRINT_4R_CONFIG = {
+    sheetWidthMm: 102,   // Lebar kertas 4R (ubah ke 100 atau 104 jika hasil ukur penggaris berbeda)
+    sheetHeightMm: 152,  // Tinggi kertas 4R (ubah ke 148 atau 154 jika hasil ukur penggaris berbeda)
+    centerGapMm: 0,      // Jarak di tengah (0 = rapat tepat di garis perforasi)
+    showCutLine: false   // Ubah ke true hanya jika ingin garis bantu putus-putus tipis di tengah
+};
+
+let isPreparingPrint = false;
+
 const PRINT_STYLES = `
-    @page { size: 51mm 152mm; margin: 0; }
-    html, body { margin: 0; padding: 0; width: 51mm; height: 152mm; }
-    body.print-single {
-        width: 51mm;
-        height: 152mm;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-        box-sizing: border-box;
-        background: #fff;
+    @page {
+        size: ${PRINT_4R_CONFIG.sheetWidthMm}mm ${PRINT_4R_CONFIG.sheetHeightMm}mm;
+        margin: 0;
     }
-    body.print-single img {
-        width: 51mm;
-        height: 152mm;
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+    html, body {
+        width: ${PRINT_4R_CONFIG.sheetWidthMm}mm;
+        height: ${PRINT_4R_CONFIG.sheetHeightMm}mm;
+        overflow: hidden;
+        background: #fff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    body.print-4r-duplicate {
+        display: block;
+        width: ${PRINT_4R_CONFIG.sheetWidthMm}mm;
+        height: ${PRINT_4R_CONFIG.sheetHeightMm}mm;
+        page-break-after: avoid;
+        break-after: avoid;
+        break-inside: avoid;
+    }
+    body.print-4r-duplicate img {
+        width: ${PRINT_4R_CONFIG.sheetWidthMm}mm;
+        height: ${PRINT_4R_CONFIG.sheetHeightMm}mm;
         display: block;
         object-fit: contain;
     }
@@ -1133,64 +1155,147 @@ function getOrCreatePrintFrame() {
         iframe.style.position = 'fixed';
         iframe.style.right = '0';
         iframe.style.bottom = '0';
-        iframe.style.width = '51mm';
-        iframe.style.height = '152mm';
+        iframe.style.width = `${PRINT_4R_CONFIG.sheetWidthMm}mm`;
+        iframe.style.height = `${PRINT_4R_CONFIG.sheetHeightMm}mm`;
         iframe.style.border = '0';
         iframe.style.opacity = '0';
         iframe.style.pointerEvents = 'none';
         document.body.appendChild(iframe);
+    } else {
+        iframe.style.width = `${PRINT_4R_CONFIG.sheetWidthMm}mm`;
+        iframe.style.height = `${PRINT_4R_CONFIG.sheetHeightMm}mm`;
     }
     return iframe;
 }
 
-function handlePrintSingleDefault() {
+function composeDuplicate4R(singleDataUrl) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const stripW = img.naturalWidth || img.width;
+                const stripH = img.naturalHeight || img.height;
+                const { sheetWidthMm, sheetHeightMm, centerGapMm, showCutLine } = PRINT_4R_CONFIG;
+
+                // Pada exportCanvasPng(3): 918 x 2736 px -> 18 px/mm (hasil 4R: 1836 x 2736 px)
+                const pxPerMm = stripH / sheetHeightMm;
+                const canvasW = Math.round(sheetWidthMm * pxPerMm);
+                const canvasH = stripH;
+                const gapPx = Math.max(0, Math.round(centerGapMm * pxPerMm));
+                const slotW = (canvasW - gapPx) / 2;
+
+                // Pertahankan rasio asli strip (tetap terpusat bila ukuran kertas diganti)
+                const scale = Math.min(slotW / stripW, canvasH / stripH);
+                const drawW = stripW * scale;
+                const drawH = stripH * scale;
+                const drawY = (canvasH - drawH) / 2;
+                const leftX = (slotW - drawW) / 2;
+                const rightX = slotW + gapPx + (slotW - drawW) / 2;
+
+                const out = document.createElement('canvas');
+                out.width = canvasW;
+                out.height = canvasH;
+                const ctx = out.getContext('2d');
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvasW, canvasH);
+
+                // Gambar 2 strip duplikat kiri dan kanan
+                ctx.drawImage(img, leftX, drawY, drawW, drawH);
+                ctx.drawImage(img, rightX, drawY, drawW, drawH);
+
+                if (showCutLine) {
+                    const centerX = canvasW / 2;
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+                    ctx.lineWidth = Math.max(1, Math.round(pxPerMm * 0.2));
+                    ctx.setLineDash([Math.round(pxPerMm * 2), Math.round(pxPerMm * 2)]);
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, 0);
+                    ctx.lineTo(centerX, canvasH);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                resolve(out.toDataURL('image/png'));
+            } catch (err) {
+                reject(err);
+            }
+        };
+        img.onerror = () => reject(new Error('Gagal memuat gambar strip untuk duplikasi 4R.'));
+        img.src = singleDataUrl;
+    });
+}
+
+async function handlePrintSingleDefault() {
+    if (isPreparingPrint) {
+        sendActionStatus('PRINT_1', 'info', 'Sedang menyiapkan lembar cetak 4R...');
+        return;
+    }
     if (!fCanvas) {
         sendActionStatus('PRINT_1', 'error', 'Editor belum siap');
         return;
     }
-    prepareCanvasForExport();
-    const d = exportCanvasPng(3);
-    if (!d) {
-        sendActionStatus('PRINT_1', 'error', 'Gagal mengekspor gambar cetak');
-        return;
+
+    isPreparingPrint = true;
+    try {
+        prepareCanvasForExport();
+        const singleStrip = exportCanvasPng(3);
+        if (!singleStrip) {
+            sendActionStatus('PRINT_1', 'error', 'Gagal mengekspor gambar cetak');
+            return;
+        }
+
+        const sheet4R = await composeDuplicate4R(singleStrip);
+        const iframe = getOrCreatePrintFrame();
+        const doc = iframe.contentWindow && iframe.contentWindow.document;
+        if (!doc) {
+            showToast('Iframe cetak tidak dapat diakses.', 'error');
+            sendActionStatus('PRINT_1', 'error', 'Iframe cetak gagal dibuka');
+            return;
+        }
+
+        doc.open();
+        doc.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cetak 4R Duplikat (${PRINT_4R_CONFIG.sheetWidthMm}x${PRINT_4R_CONFIG.sheetHeightMm}mm)</title><style>${PRINT_STYLES}</style></head><body class="print-4r-duplicate"><img id="print-img" src="${sheet4R}" alt="Strip Duplikat 4R"></body></html>`);
+        doc.close();
+
+        const img = doc.getElementById('print-img');
+        if (!img) return;
+
+        await new Promise(resolve => {
+            let printed = false;
+            const triggerPrint = () => {
+                if (printed) return;
+                printed = true;
+                setTimeout(() => {
+                    try {
+                        iframe.contentWindow.focus();
+                        iframe.contentWindow.print();
+                        sendActionStatus('PRINT_1', 'ok', 'Dialog cetak 4R (2 duplikat) dibuka di PC');
+                    } catch (err) {
+                        console.error('Gagal mencetak lewat iframe:', err);
+                        showToast('Dialog cetak gagal dibuka. Periksa izin pop-up/print browser.', 'error');
+                        sendActionStatus('PRINT_1', 'error', 'Dialog cetak diblokir browser');
+                    } finally {
+                        resolve();
+                    }
+                }, 120);
+            };
+            img.onerror = () => {
+                showToast('Gambar cetak 4R gagal dimuat.', 'error');
+                sendActionStatus('PRINT_1', 'error', 'Gambar cetak gagal dimuat');
+                resolve();
+            };
+            if (img.complete) triggerPrint();
+            else img.onload = triggerPrint;
+        });
+    } catch (err) {
+        console.error('Gagal membuat layout cetak 4R:', err);
+        showToast('Gagal menyiapkan lembar cetak 4R.', 'error');
+        sendActionStatus('PRINT_1', 'error', 'Gagal membuat layout cetak 4R');
+    } finally {
+        isPreparingPrint = false;
     }
-
-    const iframe = getOrCreatePrintFrame();
-    const doc = iframe.contentWindow && iframe.contentWindow.document;
-    if (!doc) {
-        showToast('Iframe cetak tidak dapat diakses.', 'error');
-        sendActionStatus('PRINT_1', 'error', 'Iframe cetak gagal dibuka');
-        return;
-    }
-
-    doc.open();
-    doc.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cetak Strip 51x152mm</title><style>${PRINT_STYLES}</style></head><body class="print-single"><img id="print-img" src="${d}" alt="Strip Cetak"></body></html>`);
-    doc.close();
-
-    const img = doc.getElementById('print-img');
-    if (!img) return;
-    let printed = false;
-    const triggerPrint = () => {
-        if (printed) return;
-        printed = true;
-        setTimeout(() => {
-            try {
-                iframe.contentWindow.focus();
-                iframe.contentWindow.print();
-                sendActionStatus('PRINT_1', 'ok', 'Dialog cetak dibuka di PC');
-            } catch (err) {
-                console.error('Gagal mencetak lewat iframe:', err);
-                showToast('Dialog cetak gagal dibuka. Periksa izin pop-up/print browser.', 'error');
-                sendActionStatus('PRINT_1', 'error', 'Dialog cetak diblokir browser');
-            }
-        }, 120);
-    };
-    img.onerror = () => {
-        showToast('Gambar cetak gagal dimuat.', 'error');
-        sendActionStatus('PRINT_1', 'error', 'Gambar cetak gagal dimuat');
-    };
-    if (img.complete) triggerPrint();
-    else img.onload = triggerPrint;
 }
 
 function dataURLToBlob(dataUrl) {
