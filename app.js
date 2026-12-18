@@ -44,6 +44,7 @@ const videoSelect = document.getElementById('video-source');
 
 let peer = null,
     conn = null,
+    remoteOpenTimeoutId = null,
     isMirror = true,
     soundEnabled = true,
     photosTakenCount = 0;
@@ -273,7 +274,18 @@ async function getConnectedCameras() {
         tempStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         await populateVideoDevices();
     } catch (err) {
-        videoSelect.innerHTML = '<option value="">Akses Ditolak / Belum Diizinkan</option>';
+        console.error('getConnectedCameras error:', err.name, err.message);
+        let label = `Error Kamera (${err.name || 'Unknown'})`;
+        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            label = 'Akses Ditolak / Belum Diizinkan';
+        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+            label = 'Kamera Sedang Dipakai Aplikasi Lain';
+        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+            label = 'Kamera Tidak Ditemukan';
+        } else if (err.name === 'OverconstrainedError') {
+            label = 'Resolusi Kamera Tidak Didukung';
+        }
+        videoSelect.innerHTML = `<option value="">${label}</option>`;
     } finally {
         if (tempStream) {
             tempStream.getTracks().forEach(t => t.stop());
@@ -365,12 +377,16 @@ async function startCamera(syncMirrorWithFacing = false) {
             console.warn('Autoplay video tertahan:', e);
         }
     } catch (e) {
-        console.error('Camera error:', e);
+        console.error('Camera error:', e.name, e.message);
         let msg = 'Gagal mengakses kamera. Pastikan tidak sedang dipakai aplikasi lain.';
-        if (e.name === 'NotAllowedError') {
+        if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
             msg = 'Izin kamera ditolak browser. Aktifkan izin kamera pada address bar lalu klik Coba Lagi.';
-        } else if (e.name === 'NotFoundError') {
+        } else if (e.name === 'NotReadableError' || e.name === 'TrackStartError') {
+            msg = 'Kamera sedang dipakai aplikasi lain atau driver bermasalah.';
+        } else if (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') {
             msg = 'Perangkat kamera tidak ditemukan.';
+        } else if (e.name === 'OverconstrainedError') {
+            msg = 'Resolusi atau pengaturan kamera tidak didukung.';
         }
         showCameraError(msg);
         showToast(msg, 'error', 4000);
@@ -1304,6 +1320,34 @@ async function sendDataUrlInChunks(targetConn, dataUrl, filename, fileIndex, tot
     });
 }
 
+function clearRemoteOpenTimeout() {
+    clearTimeout(remoteOpenTimeoutId);
+    remoteOpenTimeoutId = null;
+}
+
+function attachIceMonitor(targetConn, statusEl) {
+    const pc = targetConn && targetConn.peerConnection;
+    if (!pc || pc._tkjIceBound) return;
+    pc._tkjIceBound = true;
+
+    const logIceState = () => {
+        const state = pc.iceConnectionState;
+        console.log('PeerJS ICE state:', state);
+        if (conn !== targetConn) return;
+        if (state === 'checking' && !targetConn.open) {
+            statusEl.textContent = "Menegosiasikan jaringan ke HP...";
+        } else if (state === 'failed') {
+            clearRemoteOpenTimeout();
+            statusEl.textContent = "Jalur data diblokir jaringan/NAT. Coba satu hotspot atau pasang TURN.";
+        } else if (state === 'disconnected' && !targetConn.open) {
+            statusEl.textContent = "Koneksi jaringan ke HP terputus.";
+        }
+    };
+
+    pc.addEventListener('iceconnectionstatechange', logIceState);
+    logIceState();
+}
+
 function openRemoteModal() {
     document.getElementById('remote-modal').classList.remove('hidden');
     const statusEl = document.getElementById('remote-status');
@@ -1313,7 +1357,8 @@ function openRemoteModal() {
         return;
     }
 
-    if (peer && peer.destroyed) {
+    if (peer && (peer.destroyed || peer._tkjFatalError)) {
+        try { peer.destroy(); } catch (e) {}
         peer = null;
     }
 
@@ -1327,11 +1372,19 @@ function openRemoteModal() {
             remoteUrlObj.hash = '';
             remoteUrlObj.searchParams.set('remoteId', id);
             renderLocalQr(document.getElementById("qrcode"), remoteUrlObj.toString(), 130);
+            if (!conn || !conn.open) {
+                statusEl.textContent = "Siap dipindai HP.";
+            }
         });
 
         peer.on('error', err => {
             console.error('PeerJS error:', err);
+            clearRemoteOpenTimeout();
             statusEl.textContent = "Koneksi Remote Error: " + (err.type || err.message || 'Gagal');
+            const fatalTypes = ['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id', 'ssl-unavailable'];
+            if (fatalTypes.includes(err.type) && peer) {
+                peer._tkjFatalError = true;
+            }
         });
 
         peer.on('disconnected', () => {
@@ -1345,11 +1398,25 @@ function openRemoteModal() {
             if (conn && conn !== c) {
                 try { conn.close(); } catch (e) {}
             }
+            clearRemoteOpenTimeout();
             conn = c;
-            statusEl.textContent = "TERHUBUNG!";
+            statusEl.textContent = "Sinyal HP masuk, membuka jalur data...";
 
+            attachIceMonitor(c, statusEl);
+            setTimeout(() => attachIceMonitor(c, statusEl), 150);
+
+            remoteOpenTimeoutId = setTimeout(() => {
+                if (conn === c && !c.open) {
+                    statusEl.textContent = "Gagal membuka jalur data ke HP (timeout). Cek jaringan/TURN.";
+                }
+            }, 12000);
+
+            let initialSynced = false;
             const sendInitialSync = () => {
-                if (conn !== c || !c.open) return;
+                if (initialSynced || conn !== c || !c.open) return;
+                initialSynced = true;
+                clearRemoteOpenTimeout();
+                statusEl.textContent = "TERHUBUNG!";
                 const fc = savedSessions.filter(s => s !== null).length;
                 c.send({ type: 'STATE_CHANGE', state: getActiveStateId() });
                 c.send({ type: 'SESSION_COUNT_UPDATE', count: fc });
@@ -1361,6 +1428,7 @@ function openRemoteModal() {
 
             c.on('close', () => {
                 if (conn === c) {
+                    clearRemoteOpenTimeout();
                     conn = null;
                     statusEl.textContent = "Koneksi HP terputus. Scan ulang jika perlu.";
                 }
@@ -1369,7 +1437,8 @@ function openRemoteModal() {
             c.on('error', err => {
                 console.error('Peer connection error:', err);
                 if (conn === c) {
-                    statusEl.textContent = "Error koneksi HP.";
+                    clearRemoteOpenTimeout();
+                    statusEl.textContent = "Error koneksi HP: " + (err.type || err.message || 'Gagal');
                 }
             });
 
@@ -1414,7 +1483,7 @@ function openRemoteModal() {
                         prepareCanvasForExport();
                         const imgData = exportCanvasPng(2, true);
                         if (!imgData) {
-                            sendRemoteMessage({ type: 'ERROR', message: 'Ekspor diblokir (pastikan PC berjalan di http://localhost, bukan file://)' });
+                            sendRemoteMessage({ type: 'ERROR', message: 'Ekspor diblokir (pastikan PC berjalan di https:// atau http://localhost)' });
                             return;
                         }
                         await sendDataUrlInChunks(c, imgData, `TKJ_Booth_Remote_Sesi_${currentSlotIndex + 1}_${Date.now()}.png`, 1, 1);
@@ -1459,7 +1528,7 @@ function openRemoteModal() {
                             await new Promise(r => setTimeout(r, 250));
                         }
                         if (sentCount === 0) {
-                            sendRemoteMessage({ type: 'ERROR', message: 'Ekspor diblokir (pastikan PC berjalan di http://localhost, bukan file://)' });
+                            sendRemoteMessage({ type: 'ERROR', message: 'Ekspor diblokir (pastikan PC berjalan di https:// atau http://localhost)' });
                         } else {
                             sendRemoteMessage({ type: 'DOWNLOAD_ALL_DONE', count: sentCount });
                         }
@@ -1472,6 +1541,8 @@ function openRemoteModal() {
                 }
             });
         });
+    } else if (peer.disconnected && !peer.destroyed) {
+        try { peer.reconnect(); } catch (e) {}
     }
 }
 
