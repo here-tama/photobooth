@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TKJ Remote Control</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📱</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8" type="text/javascript"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #011a13;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .active-btn:active {
+            transform: scale(0.92);
+            filter: brightness(1.2);
+        }
+        .glass-panel {
+            background: rgba(16, 185, 129, 0.05);
+            border: 1px solid rgba(16, 185, 129, 0.12);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+        }
+        #reader video {
+            border-radius: 0.75rem !important;
+            object-fit: cover !important;
+        }
+        .mirror-active {
+            background: rgba(16, 185, 129, 0.25) !important;
+            border-color: rgba(52, 211, 153, 0.7) !important;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen text-white p-6 overflow-hidden">
+
+    <div id="remote-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-[10px] font-bold shadow-xl border hidden transition-all max-w-[90vw] text-center"></div>
+
+    <div id="status-container" class="text-center mb-6 hidden">
+        <div id="status-dot" class="w-3 h-3 bg-red-500 rounded-full mx-auto mb-2 animate-pulse"></div>
+        <p id="status-text" class="text-[10px] font-black uppercase tracking-[0.3em] text-red-500">Mencoba Menghubungkan...</p>
+        <button id="btn-cancel-connect" class="mt-4 text-[9px] font-bold px-4 py-2 bg-white/10 hover:bg-white/20 rounded-full uppercase tracking-wider hidden transition-all">Batalkan & Scan Ulang</button>
+    </div>
+
+    <div class="glass-panel p-6 rounded-[3rem] w-full max-w-xs flex flex-col items-center shadow-2xl transition-all duration-300">
+
+        <div id="scanner-panel" class="w-full flex flex-col items-center gap-4 hidden">
+            <h2 class="text-[11px] font-black text-emerald-400 uppercase tracking-widest text-center">Scan QR PC</h2>
+            <div class="p-2 bg-white/10 rounded-2xl shadow-inner w-full border border-white/20">
+                <div id="reader" class="w-full rounded-xl overflow-hidden"></div>
+            </div>
+            <p class="text-[9px] text-white/50 text-center uppercase tracking-wider animate-pulse">Arahkan kamera ke barcode di layar PC</p>
+        </div>
+
+        <div id="capture-panel" class="w-full flex flex-col items-center gap-8 hidden">
+            <div class="relative">
+                <div id="ring" class="absolute inset-0 border-4 border-emerald-500 rounded-full scale-125 opacity-20 transition-all"></div>
+                <button id="btn-shoot" disabled class="relative w-32 h-32 bg-emerald-500 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(16,185,129,0.4)] active-btn disabled:grayscale disabled:opacity-50 transition-all">
+                    <span class="text-4xl">📸</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 w-full">
+                <button id="btn-switch" disabled class="flex flex-col items-center justify-center p-4 bg-white/5 rounded-[2rem] border border-white/10 active-btn disabled:opacity-50 transition-all">
+                    <span class="text-2xl mb-1">🔄</span>
+                    <span class="text-[9px] font-bold uppercase tracking-widest">Kamera</span>
+                </button>
+
+                <button id="btn-mirror" disabled class="flex flex-col items-center justify-center p-4 bg-white/5 rounded-[2rem] border border-white/10 active-btn disabled:opacity-50 transition-all mirror-active">
+                    <span class="text-2xl mb-1">🪞</span>
+                    <span id="mirror-label" class="text-[9px] font-bold uppercase tracking-widest">Mirror: ON</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="edit-panel" class="w-full flex flex-col items-center gap-3 hidden">
+            <h2 class="text-[10px] font-black text-emerald-400 uppercase tracking-[0.2em] mb-1">Mode Edit (PC Aktif)</h2>
+            <div class="grid grid-cols-2 gap-3 w-full">
+                <button id="btn-next-session" class="col-span-2 py-4 bg-yellow-600 rounded-[1.5rem] font-black text-white text-[11px] uppercase shadow-lg active-btn flex items-center justify-center gap-2">
+                    <span>📸</span> Lanjut Foto
+                </button>
+                <button id="btn-print1" class="col-span-2 py-3.5 bg-purple-600 rounded-xl font-black text-white text-[10px] uppercase shadow-lg active-btn">📄 Cetak (51×152mm)</button>
+
+                <button id="btn-download" class="py-3 bg-teal-600 rounded-xl font-black text-white text-[10px] uppercase shadow-lg active-btn flex items-center justify-center gap-2 disabled:opacity-50">⬇️ Simpan 1</button>
+                <button id="btn-download-all" class="py-3 bg-teal-800 rounded-xl font-black text-white text-[10px] uppercase shadow-lg active-btn flex items-center justify-center gap-2 opacity-50 transition-opacity disabled:opacity-50" disabled>⬇️ Simpan Semua</button>
+
+                <button id="btn-drive" class="col-span-2 py-4 bg-blue-600 rounded-[1.5rem] font-black text-white text-[11px] uppercase shadow-lg active-btn flex items-center justify-center gap-2 disabled:opacity-50">☁️ Kirim ke Drive</button>
+
+                <button id="btn-reset" class="col-span-2 py-3 bg-red-600/80 border border-red-500 rounded-xl font-black text-white text-[10px] uppercase shadow-lg active-btn mt-2">Selesai / Scan Baru</button>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="reset-confirm-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-6 hidden">
+        <div class="glass-panel bg-[#02241a] p-6 rounded-[2rem] max-w-xs w-full text-center border border-red-500/40 shadow-2xl">
+            <div class="text-3xl mb-2">⚠️</div>
+            <h3 class="text-sm font-black uppercase text-white mb-2">Reset Sesi PC?</h3>
+            <p class="text-[10px] text-white/70 mb-5 leading-relaxed">Semua foto di 4 slot pada layar PC akan direset dan kembali ke awal.</p>
+            <div class="flex gap-2">
+                <button id="btn-cancel-reset" class="flex-1 py-3 bg-white/10 rounded-xl text-[10px] font-bold uppercase text-white/80 active-btn">Batal</button>
+                <button id="btn-confirm-reset" class="flex-1 py-3 bg-red-600 rounded-xl text-[10px] font-black uppercase text-white active-btn">Ya, Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <p class="mt-12 text-[8px] font-medium text-emerald-500/40 uppercase tracking-[0.4em] text-center">
+        TKJ Photobooth Remote System v3.3
+    </p>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const rawRemoteId = urlParams.get('remoteId');
+        const remoteId = rawRemoteId && /^[a-zA-Z0-9_-]{4,128}$/.test(rawRemoteId) ? rawRemoteId : null;
+
+        const statusContainer = document.getElementById('status-container');
+        const statusText = document.getElementById('status-text');
+        const statusDot = document.getElementById('status-dot');
+        const btnCancelConnect = document.getElementById('btn-cancel-connect');
+        const remoteToast = document.getElementById('remote-toast');
+
+        const scannerPanel = document.getElementById('scanner-panel');
+        const capturePanel = document.getElementById('capture-panel');
+        const editPanel = document.getElementById('edit-panel');
+
+        const btnShoot = document.getElementById('btn-shoot');
+        const btnSwitch = document.getElementById('btn-switch');
+        const btnMirror = document.getElementById('btn-mirror');
+        const mirrorLabel = document.getElementById('mirror-label');
+        const ring = document.getElementById('ring');
+
+        const btnDownload = document.getElementById('btn-download');
+        const btnDownloadAll = document.getElementById('btn-download-all');
+        const btnDrive = document.getElementById('btn-drive');
+        const resetModal = document.getElementById('reset-confirm-modal');
+
+        const PEER_OPTIONS = window.TKJ_PEER_OPTIONS || undefined;
+
+        let wakeLock = null;
+        let html5QrCode = null;
+        let peer = null;
+        let isStoppingScanner = false;
+        let isConnected = false;
+        let currentSessionCount = 0;
+        let isDownloadingSingle = false;
+        let isDownloadingAll = false;
+        let downloadTimeoutId = null;
+        let toastTimeoutId = null;
+
+        const activeTransfers = new Map();
+
+        function showToast(message, type = 'info', duration = 2800) {
+            const palette = {
+                info: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+                ok: 'bg-emerald-600/95 border-emerald-300/70 text-white',
+                error: 'bg-red-900/95 border-red-400/70 text-red-100'
+            };
+            remoteToast.className = `fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-[10px] font-bold shadow-xl border transition-all max-w-[90vw] text-center ${palette[type] || palette.info}`;
+            remoteToast.textContent = message;
+            clearTimeout(toastTimeoutId);
+            toastTimeoutId = setTimeout(() => remoteToast.classList.add('hidden'), duration);
+        }
+
+        function setStatus(text, connected = false) {
+            statusText.textContent = text;
+            if (connected) {
+                statusText.className = "text-[10px] font-black uppercase tracking-[0.3em] text-emerald-500";
+                statusDot.className = "w-3 h-3 bg-emerald-500 rounded-full mx-auto mb-2";
+            } else {
+                statusText.className = "text-[10px] font-black uppercase tracking-[0.3em] text-red-500";
+                statusDot.className = "w-3 h-3 bg-red-500 rounded-full mx-auto mb-2 animate-pulse";
+            }
+        }
+
+        function updateMirrorButton(isMirror) {
+            btnMirror.classList.toggle('mirror-active', Boolean(isMirror));
+            mirrorLabel.textContent = isMirror ? 'Mirror: ON' : 'Mirror: OFF';
+        }
+
+        function updateControlStates() {
+            btnShoot.disabled = !isConnected;
+            btnSwitch.disabled = !isConnected;
+            btnMirror.disabled = !isConnected;
+
+            if (isDownloadingSingle) {
+                btnDownload.disabled = true;
+            } else {
+                btnDownload.disabled = !isConnected;
+                btnDownload.textContent = "⬇️ Simpan 1";
+            }
+
+            if (isDownloadingAll) {
+                btnDownloadAll.disabled = true;
+                btnDownloadAll.classList.add('opacity-50');
+            } else {
+                const canAll = isConnected && currentSessionCount >= 2;
+                btnDownloadAll.disabled = !canAll;
+                btnDownloadAll.classList.toggle('opacity-50', !canAll);
+                btnDownloadAll.textContent = "⬇️ Simpan Semua";
+            }
+        }
+
+        function clearDownloadWatchdog() {
+            clearTimeout(downloadTimeoutId);
+            downloadTimeoutId = null;
+        }
+
+        function armDownloadWatchdog(ms = 20000) {
+            clearDownloadWatchdog();
+            downloadTimeoutId = setTimeout(() => {
+                isDownloadingSingle = false;
+                isDownloadingAll = false;
+                activeTransfers.clear();
+                updateControlStates();
+                showToast('Transfer timeout. Silakan coba lagi.', 'error', 3500);
+            }, ms);
+        }
+
+        function resetToScanner() {
+            if (peer) {
+                try { peer.destroy(); } catch (e) {}
+                peer = null;
+            }
+            window.location.href = window.location.pathname;
+        }
+
+        btnCancelConnect.onclick = resetToScanner;
+
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                }
+            } catch (err) {}
+        }
+
+        function extractValidRemoteId(decodedText) {
+            try {
+                const parsed = new URL(decodedText);
+                const id = parsed.searchParams.get('remoteId');
+                if (id && /^[a-zA-Z0-9_-]{4,128}$/.test(id)) {
+                    return id;
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        function startScanner() {
+            statusContainer.classList.add('hidden');
+            capturePanel.classList.add('hidden');
+            editPanel.classList.add('hidden');
+            scannerPanel.classList.remove('hidden');
+
+            if (typeof Html5Qrcode === 'undefined') {
+                statusContainer.classList.remove('hidden');
+                setStatus("Scanner QR tidak tersedia", false);
+                return;
+            }
+
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                (decodedText) => {
+                    if (isStoppingScanner) return;
+                    const validId = extractValidRemoteId(decodedText);
+                    if (!validId) return;
+                    isStoppingScanner = true;
+                    const safeTarget = `${window.location.pathname}?remoteId=${encodeURIComponent(validId)}`;
+                    html5QrCode.stop().then(() => {
+                        vibrate(100);
+                        window.location.href = safeTarget;
+                    }).catch(err => {
+                        console.warn('Gagal menghentikan scanner:', err);
+                        window.location.href = safeTarget;
+                    });
+                },
+                () => {}
+            ).catch((err) => {
+                console.warn('Scanner kamera error:', err);
+                showToast("Harap izinkan akses kamera agar HP bisa memindai QR Code.", 'error', 4500);
+            });
+        }
+
+        if (remoteId) {
+            statusContainer.classList.remove('hidden');
+            capturePanel.classList.remove('hidden');
+
+            setTimeout(() => {
+                if (!isConnected) {
+                    btnCancelConnect.classList.remove('hidden');
+                }
+            }, 3500);
+
+            if (typeof Peer === 'undefined') {
+                setStatus("PeerJS tidak tersedia (periksa internet)", false);
+                btnCancelConnect.classList.remove('hidden');
+            } else {
+                peer = PEER_OPTIONS ? new Peer(undefined, PEER_OPTIONS) : new Peer();
+
+                peer.on('error', (err) => {
+                    console.error('PeerJS error:', err);
+                    isConnected = false;
+                    setStatus("GAGAL TERHUBUNG: " + (err.type || 'ERROR'), false);
+                    updateControlStates();
+                    btnCancelConnect.classList.remove('hidden');
+                });
+
+                peer.on('disconnected', () => {
+                    if (peer && !peer.destroyed) {
+                        setStatus("Mencoba sambung ulang...", false);
+                        try { peer.reconnect(); } catch (e) {}
+                    }
+                });
+
+                peer.on('open', () => {
+                    const conn = peer.connect(remoteId, { reliable: true });
+
+                    conn.on('error', (err) => {
+                        console.error('Connection error:', err);
+                        isConnected = false;
+                        setStatus("KONEKSI ERROR", false);
+                        updateControlStates();
+                        btnCancelConnect.classList.remove('hidden');
+                    });
+
+                    conn.on('open', () => {
+                        isConnected = true;
+                        btnCancelConnect.classList.add('hidden');
+                        setStatus("TERHUBUNG KE PC", true);
+                        ring.classList.add('animate-ping');
+                        updateControlStates();
+                        requestWakeLock();
+
+                        btnShoot.onclick = () => { conn.send('SHOT'); vibrate(50); };
+                        btnSwitch.onclick = () => { conn.send('SWITCH_CAM'); vibrate(30); };
+                        btnMirror.onclick = () => { conn.send('TOGGLE_MIRROR'); vibrate(30); };
+
+                        document.getElementById('btn-next-session').onclick = () => { conn.send('NEXT_SESSION'); vibrate(40); };
+                        document.getElementById('btn-print1').onclick = () => { conn.send('PRINT_1'); vibrate(40); showToast('Mengirim perintah cetak...', 'info', 2000); };
+
+                        btnDrive.onclick = () => {
+                            conn.send('DRIVE_UPLOAD');
+                            vibrate(50);
+                            btnDrive.disabled = true;
+                            btnDrive.textContent = "⏳ Mengunggah...";
+                            showToast('Mengirim foto ke Google Drive...', 'info', 2500);
+                            setTimeout(() => {
+                                if (btnDrive.textContent.includes('Mengunggah')) {
+                                    btnDrive.disabled = false;
+                                    btnDrive.textContent = "☁️ Kirim ke Drive";
+                                }
+                            }, 18000);
+                        };
+
+                        btnDownload.onclick = () => {
+                            if (isDownloadingSingle || isDownloadingAll) return;
+                            isDownloadingSingle = true;
+                            btnDownload.textContent = "⏳ 0%";
+                            updateControlStates();
+                            armDownloadWatchdog(20000);
+                            conn.send('DOWNLOAD_TO_PHONE');
+                            vibrate(50);
+                        };
+
+                        btnDownloadAll.onclick = () => {
+                            if (isDownloadingSingle || isDownloadingAll || currentSessionCount < 2) return;
+                            isDownloadingAll = true;
+                            btnDownloadAll.textContent = "⏳ Menyiapkan...";
+                            updateControlStates();
+                            armDownloadWatchdog(25000);
+                            conn.send('DOWNLOAD_ALL_TO_PHONE');
+                            vibrate(50);
+                        };
+
+                        document.getElementById('btn-reset').onclick = () => {
+                            resetModal.classList.remove('hidden');
+                        };
+                        document.getElementById('btn-cancel-reset').onclick = () => {
+                            resetModal.classList.add('hidden');
+                        };
+                        document.getElementById('btn-confirm-reset').onclick = () => {
+                            resetModal.classList.add('hidden');
+                            conn.send('RESET');
+                            vibrate([50, 100, 50]);
+                            setTimeout(resetToScanner, 180);
+                        };
+                    });
+
+                    conn.on('data', (data) => {
+                        if (typeof data !== 'object' || data === null) return;
+
+                        if (data.type === 'STATE_CHANGE') {
+                            if (data.state === 'state-edit') {
+                                capturePanel.classList.add('hidden');
+                                editPanel.classList.remove('hidden');
+                            } else {
+                                capturePanel.classList.remove('hidden');
+                                editPanel.classList.add('hidden');
+                            }
+                        } else if (data.type === 'SESSION_COUNT_UPDATE') {
+                            currentSessionCount = Number(data.count) || 0;
+                            updateControlStates();
+                        } else if (data.type === 'MIRROR_STATE') {
+                            updateMirrorButton(data.isMirror);
+                        } else if (data.type === 'ACTION_STATUS') {
+                            if (data.action === 'DRIVE_UPLOAD') {
+                                btnDrive.disabled = false;
+                                btnDrive.textContent = "☁️ Kirim ke Drive";
+                            }
+                            const toastType = data.status === 'ok' ? 'ok' : (data.status === 'error' ? 'error' : 'info');
+                            if (data.message) showToast(data.message, toastType, 3000);
+                        } else if (data.type === 'ERROR') {
+                            clearDownloadWatchdog();
+                            isDownloadingSingle = false;
+                            isDownloadingAll = false;
+                            activeTransfers.clear();
+                            updateControlStates();
+                            showToast(data.message || 'Terjadi kesalahan di PC', 'error', 4000);
+                        } else if (data.type === 'DOWNLOAD_FILE_START') {
+                            armDownloadWatchdog(20000);
+                            activeTransfers.set(data.transferId, {
+                                filename: data.filename || `TKJ_Booth_Remote_${Date.now()}.png`,
+                                totalChunks: data.totalChunks,
+                                received: 0,
+                                chunks: new Array(data.totalChunks),
+                                fileIndex: data.fileIndex || 1,
+                                totalFiles: data.totalFiles || 1
+                            });
+                        } else if (data.type === 'DOWNLOAD_FILE_CHUNK') {
+                            const tx = activeTransfers.get(data.transferId);
+                            if (!tx) return;
+                            armDownloadWatchdog(20000);
+                            if (tx.chunks[data.chunkIndex] === undefined) {
+                                tx.chunks[data.chunkIndex] = data.data;
+                                tx.received++;
+                            }
+                            const pct = Math.min(100, Math.round((tx.received / tx.totalChunks) * 100));
+                            if (isDownloadingAll) {
+                                btnDownloadAll.textContent = `⏳ ${tx.fileIndex}/${tx.totalFiles} (${pct}%)`;
+                            } else if (isDownloadingSingle) {
+                                btnDownload.textContent = `⏳ ${pct}%`;
+                            }
+                        } else if (data.type === 'DOWNLOAD_FILE_END') {
+                            const tx = activeTransfers.get(data.transferId);
+                            if (!tx) return;
+                            activeTransfers.delete(data.transferId);
+                            const fullDataUrl = tx.chunks.join('');
+                            triggerRemoteDownload(fullDataUrl, tx.filename);
+                            if (!isDownloadingAll) {
+                                clearDownloadWatchdog();
+                                isDownloadingSingle = false;
+                                updateControlStates();
+                                vibrate([50, 50, 50]);
+                                showToast('Foto berhasil disimpan!', 'ok', 2200);
+                            } else {
+                                armDownloadWatchdog(25000);
+                            }
+                        } else if (data.type === 'DOWNLOAD_ALL_DONE') {
+                            clearDownloadWatchdog();
+                            isDownloadingAll = false;
+                            updateControlStates();
+                            vibrate([50, 50, 50]);
+                            showToast(`${data.count || ''} foto berhasil disimpan!`, 'ok', 3000);
+                        } else if (data.type === 'DOWNLOAD_DATA') {
+                            clearDownloadWatchdog();
+                            triggerRemoteDownload(data.image, `TKJ_Booth_Remote_${Date.now()}.png`);
+                            isDownloadingSingle = false;
+                            updateControlStates();
+                            vibrate([50, 50, 50]);
+                        }
+                    });
+
+                    conn.on('close', () => {
+                        isConnected = false;
+                        clearDownloadWatchdog();
+                        isDownloadingSingle = false;
+                        isDownloadingAll = false;
+                        activeTransfers.clear();
+                        setStatus("KONEKSI TERPUTUS", false);
+                        ring.classList.remove('animate-ping');
+                        btnCancelConnect.classList.remove('hidden');
+                        btnDrive.disabled = false;
+                        btnDrive.textContent = "☁️ Kirim ke Drive";
+                        updateControlStates();
+                        if (wakeLock !== null) {
+                            wakeLock.release().catch(() => {});
+                            wakeLock = null;
+                        }
+                    });
+                });
+            }
+        } else {
+            startScanner();
+        }
+
+        function triggerRemoteDownload(dataUrl, filename) {
+            try {
+                if (!dataUrl || !dataUrl.includes(',')) return;
+                const parts = dataUrl.split(',');
+                const mimeMatch = parts[0].match(/:(.*?);/);
+                const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+                const bin = atob(parts[1]);
+                const arr = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                const blobUrl = URL.createObjectURL(new Blob([arr], { type: mime }));
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+            } catch (err) {
+                console.error('Gagal mengunduh file:', err);
+                showToast('Gagal menyimpan gambar di perangkat ini.', 'error', 3500);
+            }
+        }
+
+        function vibrate(ms) {
+            if (navigator.vibrate) navigator.vibrate(ms);
+        }
+
+        document.addEventListener('contextmenu', e => e.preventDefault());
+    </script>
+</body>
+</html>

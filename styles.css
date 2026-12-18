@@ -1,0 +1,272 @@
+/* Base Setup */
+
+body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background-color: #011a13;
+    color: white;
+    margin: 0;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+}
+
+.glass {
+    background: rgba(6, 78, 59, 0.4);
+    -webkit-backdrop-filter: blur(15px);
+    backdrop-filter: blur(15px);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.modal-overlay {
+    z-index: 1000 !important;
+    background: rgba(0, 0, 0, 0.88);
+}
+
+.custom-scroll::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+    background: rgba(16, 185, 129, 0.5);
+    border-radius: 10px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.state-screen {
+    display: none;
+    width: 100%;
+    height: 100%;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+}
+
+.active-state {
+    display: flex !important;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.animate-modal-in {
+    animation: fadeIn 0.2s ease-out forwards;
+}
+
+@keyframes toastIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.toast-item {
+    animation: toastIn 0.2s ease-out forwards;
+}
+
+/* QR */
+
+.qr-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.qr-center canvas,
+.qr-center img {
+    object-fit: contain !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: auto !important;
+}
+
+/* Camera (WYSIWYG rasio 250:194 selaras slot frame 51x152mm) */
+
+#state-capture {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+}
+
+.camera-frame-container {
+    position: relative;
+    aspect-ratio: 250 / 194;
+    width: min(88vw, calc(82vh * 250 / 194));
+    max-height: 82vh;
+    border: 5px solid #10b981;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 0 80px rgba(16, 185, 129, 0.22);
+    background: #111;
+    z-index: 10;
+}
+
+#video-preview {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Session Slots */
+
+.session-slot {
+    width: 100%;
+    aspect-ratio: 306 / 912;
+    max-height: 132px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px dashed rgba(255, 255, 255, 0.28);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.session-slot:hover {
+    border-color: #34d399;
+}
+
+.session-slot.active-slot {
+    border: 2px solid #34d399;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.35);
+}
+
+.session-slot img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.session-actions {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    align-content: center;
+    gap: 4px;
+    padding: 4px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.session-slot:hover .session-actions,
+.session-slot:focus-within .session-actions {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .session-actions {
+        opacity: 1;
+        inset: auto 0 0 0;
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.25));
+        padding: 4px 2px;
+    }
+}
+
+/* Rotate Warning (khusus perangkat sempit/mobile portrait) */
+
+#rotate-warning {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: #011a13;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+@media screen and (orientation: portrait) and (max-width: 900px) {
+    #rotate-warning {
+        display: flex !important;
+    }
+    .state-screen {
+        display: none !important;
+    }
+}
+
+/* Editor Canvas */
+
+#canvas-scaler-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+}
+
+#canvas-scaler {
+    transform-origin: center center;
+    transition: transform 0.2s ease;
+    box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.55);
+}
+
+.canvas-wrapper {
+    width: 306px;
+    height: 912px;
+    background: transparent;
+}
+
+/* Mirror button active state */
+
+.mirror-btn-active {
+    background: rgba(16, 185, 129, 0.45) !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+}
+
+/* Print Strip 51x152mm */
+
+@media print {
+    @page {
+        size: 51mm 152mm;
+        margin: 0;
+    }
+    body.print-single {
+        margin: 0;
+        padding: 0;
+        width: 51mm;
+        height: 152mm;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        box-sizing: border-box;
+    }
+    body.print-single img {
+        width: 51mm;
+        height: 152mm;
+        display: block;
+        object-fit: contain;
+    }
+}

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TKJ Photobooth</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📸</text></svg>">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka:wght@600&family=Pacifico&family=Press+Start+2P&family=Righteous&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div id="rotate-warning">
+        <div class="text-6xl mb-6 animate-bounce">🔄</div>
+        <h2 class="text-2xl font-black text-emerald-400 uppercase tracking-widest">Putar HP Anda</h2>
+        <p class="text-sm text-white/60 mt-4 px-8 leading-relaxed">Aplikasi wajib Landscape.</p>
+    </div>
+
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[1100] flex flex-col items-center gap-2 pointer-events-none w-[90vw] max-w-sm"></div>
+
+    <div id="flash-overlay" class="fixed inset-0 bg-white z-[1000] pointer-events-none opacity-0 transition-opacity duration-100"></div>
+
+    <!-- STATE: READY -->
+    <div id="state-ready" class="state-screen active-state flex-col items-center justify-center p-2 md:p-6 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-900/40 to-[#011a13] overflow-y-auto custom-scroll">
+
+        <div class="w-full max-w-lg flex flex-col items-center justify-center gap-2 md:gap-4 my-auto">
+
+            <div class="text-center mb-1">
+                <h1 class="text-3xl md:text-5xl font-black text-emerald-400 italic uppercase tracking-tighter drop-shadow-lg leading-none">TKJ Booth</h1>
+                <p class="text-[8px] md:text-[10px] font-bold tracking-[0.3em] text-emerald-600 mt-1 uppercase">SMK Ma'arif NU Tirto</p>
+            </div>
+
+            <div class="flex flex-wrap justify-center items-center gap-4 md:gap-6 text-[8px] md:text-[10px] font-black uppercase tracking-widest text-emerald-500/80 mb-1 md:mb-2">
+                <a href="https://www.instagram.com/smknutirto_?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw==" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 hover:text-emerald-400 transition-colors group">
+                    <svg class="w-3 h-3 md:w-4 md:h-4 opacity-70 group-hover:opacity-100 transition-opacity" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.07zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4s1.791-4 4-4 4 1.79 4 4-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                    <span>@smknutirto_</span>
+                </a>
+
+                <a href="https://spmb.smknutirto.sch.id/" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 hover:text-emerald-400 transition-colors group">
+                    <svg class="w-3 h-3 md:w-4 md:h-4 opacity-70 group-hover:opacity-100 transition-opacity" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm1 22.068c-1.365.143-2.766.142-4.113.003-1.621-3.682-2.589-7.85-2.617-11.071h6.73v11.068zm-1-20.136c1.365-.143 2.766-.142 4.113-.003 1.621 3.682 2.589 7.85 2.617 11.071h-6.73v-11.068zm-6.294 3.568c1.328-1.654 3.057-2.906 5.024-3.541-1.144 1.859-2.012 4.092-2.502 6.541h-4.321c.287-1.116.804-2.146 1.799-3zm-1.848 5h4.086c.032 1.348.169 2.658.399 3.904h-4.22c-.179-.611-.265-1.25-.265-1.904s.086-1.293.265-1.904h-.265zm2.848 4c1.328 1.654 3.057 2.906 5.024 3.541-1.144 1.859-2.012 4.092-2.502 6.541h-4.321c.287-1.116.804-2.146 1.799 3zm9.588-4c.032-1.348.169-2.658.399-3.904h4.086c.179.611.265 1.25.265 1.904s-.086 1.293-.265 1.904h-4.22v.096zm-1.74-5c-.49-2.449-1.358-4.682-2.502-6.541 1.967.635 3.696 1.887 5.024 3.541.995-.854 1.512-1.884 1.799-3h-4.321zm.001 10c-.49 2.449-1.358 4.682-2.502 6.541 1.967-.635 3.696-1.887 5.024-3.541.995-.854 1.512-1.884 1.799-3h-4.321z"/></svg>
+                    <span>spmb.smknutirto.sch.id</span>
+                </a>
+
+                <a href="https://tiktok.com/@smknutirto" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 hover:text-emerald-400 transition-colors group">
+                    <svg class="w-3 h-3 md:w-4 md:h-4 opacity-70 group-hover:opacity-100 transition-opacity" fill="currentColor" viewBox="0 0 24 24"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
+                    <span>@smknutirto</span>
+                </a>
+            </div>
+
+            <div class="w-full max-w-xs flex flex-col gap-2 z-20">
+                <div class="glass p-2 md:p-3 rounded-2xl w-full space-y-1.5 md:space-y-2">
+                    <select id="video-source" class="w-full bg-emerald-900/30 border border-emerald-500/30 rounded-lg px-2 py-1.5 md:px-3 md:py-2 text-emerald-400 text-[9px] md:text-[10px] font-bold text-center"></select>
+                    <button onclick="toggleMirror()" id="mirror-toggle" class="w-full py-1.5 md:py-2 bg-emerald-500/10 border border-emerald-500/50 rounded-lg text-[8px] md:text-[9px] font-black uppercase text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all">Mode Cermin: ON</button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 md:gap-3 w-full">
+                    <button onclick="resetAndStart()" class="glass p-2 md:p-3 rounded-2xl hover:bg-emerald-500/20 hover:border-emerald-400 transition-all active:scale-95 group text-center flex flex-col items-center justify-center h-14 md:h-16 shadow-lg">
+                        <div class="bg-emerald-500 w-5 h-5 md:w-7 md:h-7 rounded-lg flex items-center justify-center mb-0.5 md:mb-1 text-white text-xs md:text-sm shadow-lg group-hover:scale-110 transition-transform">📸</div>
+                        <span class="text-[7px] md:text-[8px] font-black uppercase tracking-tight">Mulai Baru</span>
+                    </button>
+                    <button onclick="openRemoteModal()" class="glass p-2 md:p-3 rounded-2xl hover:bg-emerald-500/20 hover:border-emerald-400 transition-all active:scale-95 group text-center flex flex-col items-center justify-center h-14 md:h-16 shadow-lg">
+                        <div class="bg-neutral-800 w-5 h-5 md:w-7 md:h-7 rounded-lg flex items-center justify-center mb-0.5 md:mb-1 text-emerald-500 text-xs md:text-sm shadow-lg group-hover:scale-110 transition-transform">📱</div>
+                        <span class="text-[7px] md:text-[8px] font-black uppercase tracking-tight">Remote HP</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-2 md:gap-3 w-full z-20 mt-1">
+                <button onclick="openSingleQrModal('web')" class="glass px-3 py-1.5 md:px-4 md:py-2 rounded-full flex items-center gap-1 hover:bg-white/10 hover:border-emerald-400/50 transition-all active:scale-95 shadow-xl group cursor-pointer">
+                    <span class="text-[10px] md:text-sm group-hover:scale-110 transition-transform">🌐</span>
+                    <span class="text-[7px] md:text-[8px] font-black uppercase tracking-widest text-emerald-400">Web Link</span>
+                </button>
+                <button onclick="openSingleQrModal('saweria')" class="glass px-3 py-1.5 md:px-4 md:py-2 rounded-full flex items-center gap-1 hover:bg-white/10 hover:border-emerald-400/50 transition-all active:scale-95 shadow-xl group cursor-pointer">
+                    <span class="text-[10px] md:text-sm group-hover:scale-110 transition-transform">☕</span>
+                    <span class="text-[7px] md:text-[8px] font-black uppercase tracking-widest text-white/80">Saweria</span>
+                </button>
+                <button onclick="openSingleQrModal('drive')" class="glass px-3 py-1.5 md:px-4 md:py-2 rounded-full flex items-center gap-1 hover:bg-white/10 hover:border-emerald-400/50 transition-all active:scale-95 shadow-xl group cursor-pointer">
+                    <span class="text-[10px] md:text-sm group-hover:scale-110 transition-transform">📁</span>
+                    <span class="text-[7px] md:text-[8px] font-black uppercase tracking-widest text-white/80">G-Drive</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- STATE: CAPTURE -->
+    <div id="state-capture" class="state-screen">
+        <div class="absolute top-4 left-4 z-30 flex items-center gap-2">
+            <button onclick="changeState('state-ready')" title="Kembali ke Beranda" class="glass w-8 h-8 rounded-full flex items-center justify-center text-xs hover:bg-white/20 active:scale-95 shadow-lg">⬅️</button>
+            <div class="glass px-3 py-2 rounded-full flex items-center shadow-lg">
+                <span class="text-[9px] font-black text-emerald-400 uppercase tracking-[0.2em]">TKJ CAM</span>
+            </div>
+            <button id="btn-sound-toggle" onclick="toggleSound()" title="Suara Countdown & Shutter" class="glass w-8 h-8 rounded-full flex items-center justify-center text-xs hover:bg-white/20 active:scale-95 shadow-lg">🔊</button>
+        </div>
+
+        <div class="absolute top-4 right-4 z-30 flex flex-col items-end gap-2">
+            <div class="glass w-20 py-2 rounded-full flex items-center justify-center shadow-lg bg-emerald-900/40 border border-emerald-500/30">
+                <span class="text-[8px] font-black text-white uppercase tracking-wider">SESI <span id="capture-session-disp" class="text-emerald-400 ml-1">1</span>/4</span>
+            </div>
+            <div id="photo-indicator" class="hidden glass w-20 py-2 rounded-full flex items-center justify-center shadow-lg bg-white/10 border border-white/10">
+                <span class="text-[8px] font-black text-white uppercase tracking-wider">FOTO <span id="current-photo-num" class="text-emerald-400 ml-1">1</span>/3</span>
+            </div>
+        </div>
+
+        <!-- Thumbnail hasil jepretan sementara -->
+        <div id="captured-thumbs" class="hidden md:flex flex-col gap-2 absolute left-4 top-1/2 -translate-y-1/2 z-30"></div>
+
+        <div class="camera-frame-container">
+            <video id="video-preview" autoplay playsinline muted></video>
+            <div id="countdown-container" class="absolute inset-0 flex items-center justify-center pointer-events-none hidden bg-black/40 backdrop-blur-sm z-30">
+                <span id="countdown-text" class="text-[3rem] md:text-[5rem] font-black italic text-emerald-400 animate-pulse drop-shadow-2xl text-center leading-none">READY!!!</span>
+            </div>
+            <div id="camera-error-banner" class="hidden absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 bg-black/85 text-center z-40">
+                <span class="text-3xl">📷</span>
+                <p id="camera-error-text" class="text-xs font-bold text-red-400 max-w-xs leading-relaxed">Kamera tidak dapat diakses.</p>
+                <button onclick="startCamera()" class="px-4 py-2 bg-emerald-600 rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-emerald-500 active:scale-95">Coba Lagi</button>
+            </div>
+        </div>
+
+        <div class="absolute bottom-3 md:bottom-5 left-0 right-0 flex items-center justify-center gap-6 z-30 pointer-events-auto">
+            <button onclick="switchCamera()" title="Ganti Kamera" class="w-12 h-12 rounded-full glass text-white flex items-center justify-center active:scale-90 hover:bg-white/20 shadow-2xl border border-white/20"><span class="text-xl">🔄</span></button>
+            <button id="btn-shoot" onclick="handleShootAction()" title="Ambil Foto (Spasi)" class="w-16 h-16 rounded-full bg-emerald-500/70 backdrop-blur-md border-[3px] border-emerald-300/60 flex items-center justify-center active:scale-90 shadow-[0_0_30px_rgba(16,185,129,0.35)] hover:bg-emerald-500/90 hover:scale-105 transition-all"><span class="text-3xl drop-shadow-md">📸</span></button>
+            <button id="btn-mirror-capture" onclick="toggleMirror()" title="Toggle Mode Cermin" class="w-12 h-12 rounded-full glass text-white flex items-center justify-center active:scale-90 hover:bg-white/20 shadow-2xl border border-white/20 transition-all mirror-btn-active"><span class="text-xl">🪞</span></button>
+        </div>
+    </div>
+
+    <!-- STATE: EDIT -->
+    <div id="state-edit" class="state-screen flex-row bg-black/95">
+        <div id="canvas-scaler-container" class="flex-1 p-4 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-emerald-900/20 to-black">
+            <div id="canvas-scaler"><div id="canvas-wrapper" class="canvas-wrapper"><canvas id="main-canvas"></canvas></div></div>
+        </div>
+
+        <div class="w-[300px] h-full flex flex-col bg-[#011a13] border-l border-emerald-500/30 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] z-20">
+            <div class="px-3 py-2 border-b border-emerald-500/20 flex justify-between items-center bg-emerald-900/20">
+                <h2 class="text-xs font-black text-emerald-400 uppercase italic tracking-widest">Editor</h2>
+                <div class="text-[8px] font-bold text-white/50 px-2 py-1 bg-white/5 rounded border border-white/10">SLOT: <span id="current-slot-info" class="text-emerald-400">1</span></div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scroll p-3 space-y-3">
+                <div><h3 class="text-[9px] font-bold text-white/50 mb-1 uppercase">Status Sesi <span class="text-emerald-500" id="session-count">0/4</span></h3><div class="grid grid-cols-4 gap-2" id="session-slots-container"></div></div>
+                <div><h3 class="text-[9px] font-bold text-white/50 mb-1 uppercase">Frame</h3><div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" id="frame-slider"></div></div>
+                <div><h3 class="text-[9px] font-bold text-white/50 mb-1 uppercase">Sticker</h3><div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" id="emoji-slider"></div></div>
+                <div>
+                    <h3 class="text-[9px] font-bold text-white/50 mb-1 uppercase">Teks</h3>
+                    <div class="flex overflow-x-auto gap-2 mb-2 no-scrollbar" id="font-slider"></div>
+                    <div class="flex overflow-x-auto gap-2 mb-2 no-scrollbar px-1" id="color-slider"></div>
+                    <div class="flex gap-1"><input type="text" id="custom-text-input" maxlength="60" placeholder="Teks..." onkeydown="if(event.key==='Enter'){event.preventDefault();addTextToCanvas();}" class="flex-1 bg-emerald-900/20 border border-emerald-500/30 rounded-lg px-3 py-1 text-[10px] text-white focus:outline-none focus:border-emerald-500"><button onclick="addTextToCanvas()" class="bg-emerald-600 w-8 rounded-lg flex items-center justify-center font-bold text-sm shadow hover:bg-emerald-500 active:scale-95">+</button></div>
+                </div>
+                <div>
+                    <button onclick="removeActiveObject()" class="w-full py-2 bg-red-500/10 border border-red-500/30 rounded-lg font-bold text-red-400 text-[9px] uppercase hover:bg-red-500 hover:text-white mb-2">Hapus Item</button>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button id="btn-next-session" onclick="handleNextSession()" class="w-full py-3 bg-yellow-600 rounded-xl font-black text-white text-[10px] uppercase shadow-lg hover:bg-yellow-500 active:scale-95 flex items-center justify-center gap-2"><span>📸</span> Foto Lagi</button>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="handlePrintSingleDefault()" class="col-span-2 py-2.5 bg-purple-600 rounded-lg font-black text-white text-[9px] uppercase shadow hover:bg-purple-500 active:scale-95">📄 Cetak (51×152mm)</button>
+                            <button onclick="downloadLocal()" class="py-2 bg-teal-600 rounded-lg font-black text-white text-[8px] uppercase shadow hover:bg-teal-500 active:scale-95">⬇️ Save 1</button>
+                            <button id="btn-download-all" onclick="downloadAllLocal()" class="py-2 bg-teal-800 rounded-lg font-black text-white text-[8px] uppercase shadow hover:bg-teal-700 active:scale-95 opacity-50 cursor-not-allowed" disabled>⬇️ Save Semua</button>
+                        </div>
+
+                        <button id="btn-save-drive" onclick="uploadToDrive()" class="w-full py-2 bg-blue-600 rounded-lg font-black text-white text-[9px] uppercase shadow hover:bg-blue-500 active:scale-95">☁️ Drive</button>
+                        <button onclick="location.reload()" class="w-full py-2 glass rounded-lg font-bold text-white/50 text-[9px] uppercase hover:bg-white/10 hover:text-white active:scale-95">Reset</button>
+
+                        <div class="grid grid-cols-3 gap-2 mt-1">
+                            <button onclick="openSingleQrModal('web')" class="py-2 bg-emerald-600/20 border border-emerald-500/50 rounded-lg font-bold text-emerald-400 text-[8px] uppercase hover:bg-emerald-500 hover:text-white transition-all">🌐 Web</button>
+                            <button onclick="openSingleQrModal('saweria')" class="py-2 bg-emerald-600/20 border border-emerald-500/50 rounded-lg font-bold text-emerald-400 text-[8px] uppercase hover:bg-emerald-500 hover:text-white transition-all">☕ Kopi</button>
+                            <button onclick="openSingleQrModal('drive')" class="py-2 bg-emerald-600/20 border border-emerald-500/50 rounded-lg font-bold text-emerald-400 text-[8px] uppercase hover:bg-emerald-500 hover:text-white transition-all">📁 Drive</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="h-8"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: REMOTE HP -->
+    <div id="remote-modal" class="modal-overlay fixed inset-0 flex items-center justify-center p-4 hidden backdrop-blur-sm">
+        <div class="glass p-6 rounded-[2rem] flex flex-col items-center justify-center text-center max-w-[260px] w-full border border-emerald-500/50 shadow-2xl relative animate-modal-in">
+            <button onclick="closeRemoteModal()" class="absolute top-4 right-5 text-white/40 hover:text-white transition-all text-xl">✖</button>
+            <h2 class="text-sm font-black mb-4 text-emerald-400 uppercase tracking-widest w-full text-center">Remote HP</h2>
+
+            <div class="bg-white p-2 rounded-2xl shadow-inner inline-flex items-center justify-center mb-5 w-[150px] h-[150px]">
+                <div id="qrcode" class="qr-center"><span class="text-[10px] text-neutral-500 font-bold">Membuat QR...</span></div>
+            </div>
+
+            <p id="remote-status" class="text-[9px] font-bold text-yellow-500 mb-2 uppercase italic animate-pulse w-full text-center">Menunggu Koneksi...</p>
+        </div>
+    </div>
+
+    <!-- MODAL: SINGLE QR -->
+    <div id="single-qr-modal" class="modal-overlay fixed inset-0 flex items-center justify-center p-4 hidden backdrop-blur-sm">
+        <div class="glass p-6 rounded-[2rem] flex flex-col items-center justify-center text-center max-w-[260px] w-full border border-emerald-500/50 shadow-2xl relative animate-modal-in">
+            <button onclick="closeSingleQrModal()" class="absolute top-4 right-5 text-white/40 hover:text-white transition-all text-xl">✖</button>
+            <h2 id="single-qr-title" class="text-sm font-black mb-4 text-emerald-400 uppercase tracking-widest italic w-full text-center">Judul QR</h2>
+
+            <div class="bg-white p-2 rounded-2xl shadow-inner inline-flex items-center justify-center mb-3 w-[150px] h-[150px] overflow-hidden">
+                <div id="single-qr-img" class="qr-center"></div>
+            </div>
+
+            <p id="single-qr-desc" class="text-[9px] font-bold text-white/50 uppercase tracking-[0.2em] w-full text-center mb-2">Keterangan</p>
+            <a id="single-qr-link" href="#" target="_blank" rel="noopener noreferrer" class="w-full px-2 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 underline truncate transition-colors text-center block"></a>
+        </div>
+    </div>
+
+    <!-- MODAL: DRIVE SUCCESS -->
+    <div id="download-modal" class="modal-overlay fixed inset-0 flex items-center justify-center p-4 hidden backdrop-blur-sm">
+        <div class="glass p-6 rounded-[2rem] text-center max-w-xs w-full border border-emerald-500/50 shadow-2xl animate-modal-in">
+            <div class="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg shadow-emerald-500/40"><span class="text-2xl text-white">✅</span></div>
+            <h2 class="text-lg font-black mb-2 text-white uppercase italic">Berhasil!</h2>
+            <p id="success-msg" class="text-[10px] text-white/70 mb-6 leading-relaxed">Terkirim ke Drive.</p>
+            <button onclick="closeDownloadModal()" class="w-full py-3 bg-emerald-600 rounded-xl font-black text-[10px] uppercase hover:bg-emerald-500 transition-all shadow-lg">Lanjut</button>
+        </div>
+    </div>
+
+    <!-- MODAL: DELETE SESSION -->
+    <div id="delete-modal" class="modal-overlay fixed inset-0 flex items-center justify-center p-4 hidden backdrop-blur-sm">
+        <div class="glass p-6 rounded-[2rem] text-center max-w-xs w-full border border-red-500/50 shadow-2xl animate-modal-in">
+            <div class="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg shadow-red-500/40"><span class="text-2xl text-white">🗑️</span></div>
+            <h2 class="text-lg font-black mb-2 text-white uppercase italic">Hapus Sesi Ini?</h2>
+            <p class="text-[10px] text-white/70 mb-6 leading-relaxed">Foto ini akan hilang permanen.</p>
+            <div class="flex gap-2">
+                <button onclick="closeDeleteModal()" class="flex-1 py-3 bg-white/5 hover:bg-white/10 rounded-xl text-neutral-400 font-bold uppercase text-[9px] transition-all">Batal</button>
+                <button onclick="confirmDelete()" class="flex-1 py-3 bg-red-600 rounded-xl font-black text-white text-[9px] uppercase hover:bg-red-500 transition-all shadow-lg">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
